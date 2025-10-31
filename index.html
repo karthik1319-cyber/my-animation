@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heartverse 💖 Infinity</title>
+<style>
+  * {margin:0; padding:0; box-sizing:border-box;}
+  html, body {width:100%; height:100%; overflow:hidden; background:#000; font-family:'Poppins',sans-serif;}
+  canvas {position:fixed; top:0; left:0; width:100%; height:100%; display:block;}
+  h1 {
+    position:absolute; top:10%; left:50%; transform:translateX(-50%);
+    font-size:2rem; color:white; opacity:0.8;
+    text-shadow:0 0 15px #ff008c,0 0 25px #00e1ff;
+    animation:textGlow 3s ease-in-out infinite alternate;
+  }
+  @keyframes textGlow { from {text-shadow:0 0 15px #ff008c;} to {text-shadow:0 0 25px #00e1ff;} }
+  .note {position:absolute; bottom:5%; width:100%; text-align:center; color:#fff; opacity:0.6; font-size:1rem;}
+</style>
+</head>
+<body>
+<canvas id="heartCanvas"></canvas>
+<h1>💖 Heartverse 💖 Infinity</h1>
+<div class="note">Click or move mouse to explore the Heart Universe ✨</div>
+<audio id="bgMusic" loop>
+  <source src="https://cdn.pixabay.com/download/audio/2023/03/27/audio_37eb1e88e3.mp3?filename=romantic-background-music-143299.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const canvas = document.getElementById('heartCanvas');
+const ctx = canvas.getContext('2d');
+let w,h;
+function resize(){ w=canvas.width=window.innerWidth; h=canvas.height=window.innerHeight; }
+window.addEventListener('resize',resize); resize();
+
+const colors=['#ff007f','#ff4da6','#ffcc70','#fffb96','#7afcff','#00cfff','#5fff97','#ff6ec7','#ff85a1'];
+let hearts=[], particles=[], floatingHearts=[], sparkles=[];
+let gradientShift=0;
+let mouse={x:0,y:0};
+let musicStarted=false;
+const music=document.getElementById('bgMusic');
+
+// Heart shape
+function drawHeart(x,y,size,color,opacity,rotate=0){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(rotate);
+  ctx.scale(size/100,size/100);
+  ctx.beginPath();
+  ctx.moveTo(75,40);
+  ctx.bezierCurveTo(75,37,70,25,50,25);
+  ctx.bezierCurveTo(20,25,20,62.5,20,62.5);
+  ctx.bezierCurveTo(20,80,40,102,75,120);
+  ctx.bezierCurveTo(110,102,130,80,130,62.5);
+  ctx.bezierCurveTo(130,62.5,130,25,100,25);
+  ctx.bezierCurveTo(85,25,75,37,75,40);
+  ctx.closePath();
+  ctx.globalAlpha=opacity;
+  ctx.fillStyle=color;
+  ctx.shadowColor=color;
+  ctx.shadowBlur=30;
+  ctx.fill();
+  ctx.restore();
+}
+
+// Heart class
+class Heart{
+  constructor(x,y,size,color,vy,vx,rotateSpeed=0){
+    this.x=x; this.y=y; this.size=size; this.color=color;
+    this.vy=vy; this.vx=vx; this.opacity=1;
+    this.rotate=Math.random()*Math.PI*2;
+    this.rotateSpeed=rotateSpeed;
+    this.layer=Math.random(); // depth layer 0-back 1-front
+  }
+  update(){
+    // Mouse attraction/repel effect
+    let dx=mouse.x-this.x, dy=mouse.y-this.y;
+    let dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<200){
+      this.vx+=dx/7000;
+      this.vy+=dy/7000;
+    }
+    this.y-=this.vy*(0.5+this.layer*1.5);
+    this.x+=this.vx*(0.5+this.layer*1.5);
+    this.rotate+=this.rotateSpeed;
+    this.size+=Math.sin(Date.now()/500)*0.02;
+    this.opacity-=0.004;
+  }
+  draw(){ drawHeart(this.x,this.y,this.size,this.color,this.opacity,this.rotate); }
+}
+
+// Particle
+class Particle{
+  constructor(x,y,color){
+    this.x=x; this.y=y; this.color=color;
+    this.vx=(Math.random()-0.5)*4; this.vy=(Math.random()-0.5)*4;
+    this.opacity=1; this.size=2+Math.random()*3;
+  }
+  update(){ this.x+=this.vx; this.y+=this.vy; this.opacity-=0.02; }
+  draw(){ ctx.globalAlpha=this.opacity; ctx.fillStyle=this.color; ctx.beginPath(); ctx.arc(this.x,this.y,this.size,0,Math.PI*2); ctx.fill(); }
+}
+
+// Floating hearts in background
+class FloatingHeart{
+  constructor(){
+    this.x=Math.random()*w; this.y=Math.random()*h;
+    this.size=5+Math.random()*15;
+    this.color=colors[Math.floor(Math.random()*colors.length)];
+    this.vy=0.1+Math.random()*0.5; this.vx=(Math.random()-0.5)*0.2;
+    this.rotate=Math.random()*Math.PI*2; this.rotateSpeed=(Math.random()-0.5)*0.02;
+    this.layer=Math.random();
+  }
+  update(){
+    this.y-=this.vy*(0.5+this.layer*1.5);
+    this.x+=this.vx*(0.5+this.layer*1.5);
+    this.rotate+=this.rotateSpeed;
+    if(this.y<-20)this.y=h+20;
+    if(this.x<-20)this.x=w+20;
+    if(this.x>w+20)this.x=-20;
+  }
+  draw(){ drawHeart(this.x,this.y,this.size,this.color,0.4+this.layer*0.2,this.rotate); }
+}
+
+// Spark particles
+class Spark{
+  constructor(){
+    this.x=Math.random()*w; this.y=Math.random()*h;
+    this.size=1+Math.random()*2;
+    this.opacity=0.1+Math.random()*0.3;
+  }
+  update(){
+    this.opacity+=Math.sin(Date.now()/5000)*0.005;
+  }
+  draw(){
+    ctx.globalAlpha=this.opacity;
+    ctx.fillStyle="#fff";
+    ctx.beginPath();
+    ctx.arc(this.x,this.y,this.size,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+// Click burst
+function burst(x,y){
+  for(let i=0;i<40;i++) hearts.push(new Heart(x,y,10+Math.random()*30,colors[Math.floor(Math.random()*colors.length)],1+Math.random()*3,(Math.random()-0.5)*3,(Math.random()-0.5)*0.1));
+  for(let i=0;i<60;i++) particles.push(new Particle(x,y,colors[Math.floor(Math.random()*colors.length)]));
+}
+
+// Mouse events
+window.addEventListener('mousemove', e=>{ mouse.x=e.clientX; mouse.y=e.clientY;
+  for(let i=0;i<2;i++) hearts.push(new Heart(e.clientX,e.clientY,8+Math.random()*15,colors[Math.floor(Math.random()*colors.length)],1+Math.random()*1.5,(Math.random()-0.5)*1.5,(Math.random()-0.5)*0.05));
+});
+window.addEventListener('click', e=>{ burst(e.clientX,e.clientY); if(!musicStarted){music.play(); musicStarted=true;} });
+window.addEventListener('touchstart', e=>{ const t=e.touches[0]; burst(t.clientX,t.clientY); if(!musicStarted){music.play(); musicStarted=true;} });
+
+// Initialize floating hearts and sparks
+for(let i=0;i<80;i++) floatingHearts.push(new FloatingHeart());
+for(let i=0;i<200;i++) sparkles.push(new Spark());
+
+// Background gradient
+function drawBackground(){
+  gradientShift+=0.002;
+  const g=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w/1.2);
+  g.addColorStop(0,`hsl(${(gradientShift*200)%360},70%,10%)`);
+  g.addColorStop(1,`hsl(${(gradientShift*200+180)%360},70%,5%)`);
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+}
+
+// Animate everything
+function animate(){
+  drawBackground();
+  sparkles.forEach(s=>{s.update();s.draw();});
+  floatingHearts.forEach(f=>{f.update();f.draw();});
+  hearts.forEach((h,i)=>{h.update();h.draw(); if(h.opacity<=0) hearts.splice(i,1);});
+  particles.forEach((p,i)=>{p.update();p.draw(); if(p.opacity<=0) particles.splice(i,1);});
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
